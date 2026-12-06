@@ -1,0 +1,6 @@
+# Install PyTorch and Torchvision separately with matching versions for your CPU/GPU setup.
+numpy>=1.23
+opencv-contrib-python>=4.7
+matplotlib>=3.6
+pandas>=1.5
+seaborn>=0.12
