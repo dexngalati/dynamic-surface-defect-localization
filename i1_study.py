@@ -1,37 +1,3 @@
-"""
-i1_study.py -- training-free measurement study of Innovation 1 (DIBI saliency) for Paper 1
-==========================================================================================
-No training and no GPU needed (a GPU only makes it faster). Keep phd_core.py and the full_phd_pipeline_*.py scripts in
-the same folder.
-
-E1  synthetic defect-free surfaces: false-alarm rate of S > 0 against the design value exp(-k^2) (Prop. 3) under sensor
-    noise, a light spot (Prop. 1), low light and motion blur (Prop. 2); standard saliency methods get a threshold fixed
-    in the reference condition and are measured with it in the other conditions.
-E2  real defect images, illumination: uniform dimming / brightening and a light spot of growing strength
-E3  real defect images, motion blur of growing length (DIBI is told the blur length, as in the pipeline)
-E4  real defect images, sensor noise
-    Methods: DIBI (full) and its ablations (no leakage term, no blur compensation, linear domain), and standard saliency
-    methods: spectral residual (Hou & Zhang 2007), fine-grained centre-surround (Montabone & Soto 2010), phase
-    congruency in the linear domain (Kovesi energy form, same log-Gabor bank), Sobel gradient, Sobel gradient of log I.
-    Metrics per method and condition (maps at the planner scale, cfg.sal_max_side):
-      AUC     P(max of the map in the defect box > max in a defect-free window of the same size)   (threshold-free)
-      hit     share of defects with a pixel above a threshold fixed on CLEAN images at 1 % background exceedance
-      FA      share of background pixels above that same threshold (ideal: stays at 1 %)
-      corr    Pearson correlation of the map with the map of the clean image
-
-Run (from the phd_pipeline folder)
-    python i1_study.py --synthetic
-    python i1_study.py --dataset pku               threshold from the validation split, measured on the test split
-    python i1_study.py --dataset gc10
-    python i1_study.py --dataset neu
-    python i1_study.py --dataset gc10 --split all  every image found under --root, two-fold threshold calibration
-    Optional sensitivity experiment (not needed for the final 24 px configuration):
-    python i1_study.py --dataset gc10 --split val --illum-lp 96 --tag _sL96
-Writes runs/I1_study/<name>.json and prints the tables.
-
-The final reported configuration uses the default 24 px illumination low-pass. The --illum-lp option is an optional
-sensitivity override. If exploring another width, select it using validation data before evaluating on the test split.
-"""
 import os
 import sys
 import json
@@ -62,9 +28,9 @@ CONDS = [('clean', {}),
          ('blur 24', dict(blur=24)),
          ('noise 2', dict(noise=2)), ('noise 4', dict(noise=4)), ('noise 8', dict(noise=8)),
          ('combined', dict(spot=0.8, blur=8, noise=4))]
-ALPHA = 0.01          # background exceedance of the fixed threshold on clean images
-NBG = 10000           # background pixels sampled per image for the FA estimate
-NWIN = 20000          # background windows sampled per defect for the AUC
+ALPHA = 0.01          
+NBG = 10000           
+NWIN = 20000          
 
 
 # ------------------------------------------------------------------------------------------------ DIBI variants
