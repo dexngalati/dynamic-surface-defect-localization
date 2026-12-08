@@ -1,21 +1,3 @@
-"""
-phd_core.py -- shared implementation of the four PhD innovations
-================================================================
-
-  Innovation 1  Dynamic Illumination- and Blur-Invariant Saliency Engine        (DIBI-SE)
-  Innovation 2  Spatio-Temporal Velocity-Adaptive Tiling Factor                  (T_f)
-  Innovation 3  Temporal Recurrent Feature Fusion across Consecutive Frames      (recurrent Kalman fusion, L_ST)
-  Innovation 4  Uncertainty-Guided Aleatoric Loss & Hard-Negative Suppression    (UG-AL, L_USG)
-
-All three dataset scripts (NEU-DET, GC10-DET, PKU-PCB) import this module, so every dataset is
-trained and evaluated with exactly the same protocol.  A dataset script only supplies the parsed
-sample lists and a few dataset constants (class names, upscale factor, d_max ...).
-
-Equation numbers (Eq. n) and propositions (Prop. n / Thm. n) refer to the revised
-"Proposal Corrections After Defense" document.
-
-Image-formation model (Eq. 1):   I_t(x) = L_t(x) [ (R (*) k_l)(x + d_t) ] + O_t(x) + eta_t(x),   l = rho * delta
-"""
 import os, math, time, json, random, argparse, warnings, copy
 from dataclasses import dataclass, asdict, field, fields
 import numpy as np
@@ -239,14 +221,14 @@ class DIBISaliency(nn.Module):
         for n in range(c.n_scales):
             f0 = 1.0 / (c.lam_min * c.mult ** n)
             lg = torch.exp(-(torch.log(radius / f0)) ** 2 / (2 * log_sig ** 2)) * lowpass
-            lg[0, 0] = 0.0                                    # zero DC: constant log-illumination cancels exactly
+            lg[0, 0] = 0.0                                   
             for o in range(c.n_orient):
                 ang = o * math.pi / c.n_orient
                 ds = sin_t * math.cos(ang) - cos_t * math.sin(ang)
                 dc = cos_t * math.cos(ang) + sin_t * math.sin(ang)
                 dth = torch.abs(torch.atan2(ds, dc))
-                filt.append(lg * torch.exp(-dth ** 2 / (2 * sig_th ** 2)))   # one-sided -> analytic response
-        return torch.stack(filt, 0), fx[0], fy[:, 0]                         # index f = n * n_orient + o
+                filt.append(lg * torch.exp(-dth ** 2 / (2 * sig_th ** 2)))   
+        return torch.stack(filt, 0), fx[0], fy[:, 0]                         
 
     def first_moments(self, device):
         """(mu1_f, mu2_f) = sum_y |y|^{1,2} |g_f(y)| on a canonical 512 x 512 grid (the kernels are size independent)."""
@@ -268,8 +250,8 @@ class DIBISaliency(nn.Module):
         Fn = G.shape[0]
         flat = G.reshape(Fn, -1)
         out = dict(G=G, fx=fx, fy=fy,
-                   ecols=(G ** 2).sum(1),                                 # (F, Wp): passband energy per u_x
-                   gram=(flat @ flat.t()) / flat.shape[1],                # M_{fg} = mean_u G_f G_g   (Prop. 3)
+                   ecols=(G ** 2).sum(1),                                 
+                   gram=(flat @ flat.t()) / flat.shape[1],                
                    mu=self.first_moments(device))
         self._cache[key] = out
         return out
@@ -329,10 +311,10 @@ class DIBISaliency(nn.Module):
             dx = lambda z: F.conv2d(F.pad(z, (1, 1, 0, 0), mode='replicate'), kx)
             dy = lambda z: F.conv2d(F.pad(z, (0, 0, 1, 1), mode='replicate'), kx.view(1, 1, 3, 1))
             gx, gy = dx(ill), dy(ill)
-            grad = torch.sqrt(gx ** 2 + gy ** 2)                             # |grad log L|
+            grad = torch.sqrt(gx ** 2 + gy ** 2)                             
             hxx, hyy, hxy = dx(gx), dy(gy), 0.5 * (dy(gx) + dx(gy))
-            hess = 0.5 * (hxx + hyy).abs() + torch.sqrt(0.25 * (hxx - hyy) ** 2 + hxy ** 2)   # spectral norm of the Hessian
-            q = 4                                                            # log L_hat is smooth: pool on a /4 grid
+            hess = 0.5 * (hxx + hyy).abs() + torch.sqrt(0.25 * (hxx - hyy) ** 2 + hxy ** 2)   
+            q = 4                                                            
             g1, g2 = F.max_pool2d(grad, q, q, ceil_mode=True), F.max_pool2d(hess, q, q, ceil_mode=True)
             Lam, Lam2 = [], []
             for n in range(c.n_scales):
@@ -340,7 +322,7 @@ class DIBISaliency(nn.Module):
                 Lam.append(F.interpolate(separable_maxpool(g1, 2 * R + 1), size=(Hp, Wp), mode='nearest'))
                 Lam2.append(F.interpolate(separable_maxpool(g2, 2 * R + 1), size=(Hp, Wp), mode='nearest'))
             # -- spatially varying log-domain noise std (Eq. 3, delta method) --
-            sigma_I = self.immerkaer(g)                                      # linear-domain sensor noise
+            sigma_I = self.immerkaer(g)                                      
             Ibar = F.avg_pool2d(gp, 5, 1, 2, count_include_pad=False)
             sig_n = sigma_I.view(-1, 1, 1, 1) / (Ibar + c.log_eps)
             # -- compensated responses --
@@ -355,8 +337,8 @@ class DIBISaliency(nn.Module):
                     e = torch.fft.ifft2(U * bank['G'][f][None, None]) * wf[:, f].view(-1, 1, 1, 1)
                     Eo = Eo + e
                     den = den + e.abs()
-                w_o = wf[:, idx]                                             # (b, n_scales)
-                M_o = bank['gram'][idx][:, idx]                              # (n_scales, n_scales)
+                w_o = wf[:, idx]                                            
+                M_o = bank['gram'][idx][:, idx]                              
                 var_o = torch.einsum('bi,ij,bj->b', w_o, M_o, w_o).clamp_min(0)
                 T_eta = c.k_noise * sig_n * torch.sqrt(var_o).view(-1, 1, 1, 1)
                 T_leak = 0.0
@@ -724,14 +706,14 @@ def render_test_frame(world, boxes, cond, cfg, rng, delta=None):
     elif delta is None:
         delta = float(rng.uniform(0.1, 1.0) * cfg.delta_max)
     occ, occ_flags, ob = [], np.zeros(len(boxes), bool), []
-    if cond == 'dynamic_occ':                                        # occluders on the newest frame only
+    if cond == 'dynamic_occ':                                        
         occ = occluder_field(rng, cfg, 0, 0, W, H, T, last_only=True)
-        k = int(min(max(getattr(cfg, 'occ_frames', 1), 1), T))     # persisting occlusion: same occluders on k frames
+        k = int(min(max(getattr(cfg, 'occ_frames', 1), 1), T))     
         occ = occ + [dict(o, frame=T - 1 - j) for j in range(1, k) for o in occ]
-        rxe = blur_len(delta, cfg) / 2.0                             # occluders are smeared along the motion
+        rxe = blur_len(delta, cfg) / 2.0                             
         bx = np.asarray(boxes, np.float32).reshape(-1, 4)
         cx, cy = (bx[:, 0] + bx[:, 2]) / 2, (bx[:, 1] + bx[:, 3]) / 2
-        for oc in occ:                                               # a defect is occluded when its centre is covered
+        for oc in occ:                                               
             occ_flags |= ((cx - oc['cx']) / (oc['rx'] + rxe)) ** 2 + ((cy - oc['cy']) / oc['ry']) ** 2 <= 1.0
             ob.append([oc['cx'] - oc['rx'] - rxe, oc['cy'] - oc['ry'], oc['cx'] + oc['rx'] + rxe, oc['cy'] + oc['ry']])
     fr, b, ell = render_sequence(world, boxes, 0, 0, W, H, T, delta, cfg, rng, degrade=(cond != 'clean'), occ=occ)
@@ -874,7 +856,7 @@ class DynamicTileDataset(Dataset):
             g = global_scale(H, W, cfg)
             only_large = len(boxes) > 0 and bool(np.all(np.maximum(boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]) > 0.9 * S))
             if g < 1.0 and (only_large or rng.random() < cfg.p_global):
-                sv = g                                                   # global view (always, if no defect fits a tile)
+                sv = g                                                   
             else:
                 sv = float(rng.uniform(1 - cfg.scale_jitter, 1 + cfg.scale_jitter))
             if abs(sv - 1.0) > 1e-3:
@@ -884,9 +866,9 @@ class DynamicTileDataset(Dataset):
             if Hv < S or Wv < S:
                 world = cv2.copyMakeBorder(world, 0, max(S - Hv, 0), 0, max(S - Wv, 0), cv2.BORDER_CONSTANT, value=(PAD_VALUE,) * 3)
                 Hv, Wv = world.shape[:2]
-            local = g < 1.0 and sv != g                                  # native-resolution tile of a large frame
+            local = g < 1.0 and sv != g                                  
             fit = boxes[np.maximum(boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]) <= 0.9 * S] \
-                if (local and len(boxes)) else boxes                     # centre tiles on defects a tile can hold
+                if (local and len(boxes)) else boxes                     
             if len(fit) > 0 and rng.random() < cfg.p_pos_tile:
                 b = fit[int(rng.integers(len(fit)))]
                 x0, y0 = _origin(b[0], b[2], S, 0.0, Wv - S, rng), _origin(b[1], b[3], S, 0.0, Hv - S, rng)
@@ -980,7 +962,7 @@ class Backbone(nn.Module):
 
     def train(self, mode=True):
         super().train(mode)
-        if self.pretrained_ok:                       # frozen BN statistics: batches are small
+        if self.pretrained_ok:                       
             for m in self.modules():
                 if isinstance(m, nn.BatchNorm2d):
                     m.eval()
@@ -1581,7 +1563,7 @@ def calibrate_cost(model, cfg, dev, frame_hw, reps=3):
         r = detect_frame(model, fr, 8.0, cfg, cost)
         cfg.tiling = tiling
         t_sal = 0.0
-        if cfg.tiling == 'adaptive' and cfg.triage == 'saliency':        # the objectness map comes free with the global pass
+        if cfg.tiling == 'adaptive' and cfg.triage == 'saliency':        
             triage_saliency(model, torch.from_numpy(fr).to(dev), 8.0, 4.0, cfg)
             _sync(dev); t0 = time.time()
             triage_saliency(model, torch.from_numpy(fr).to(dev), 8.0, 4.0, cfg)
@@ -1641,7 +1623,7 @@ def calibrate_theta_obj(model, samples, cfg, n=100, seed=321):
         xg = _pad_canvas(xg, PAD_VALUE / 255.0, cfg.s_net)[None]
         _, out = model.infer(xg, torch.tensor([r['delta'] * g], device=dev), torch.tensor([r['ell'] * g], device=dev), return_out=True)
         O = objectness_map(model, out, cfg)[0, 0, :hv, :wv].cpu().numpy()
-        q = g / cfg.stride                                                # frame px -> score-map cells
+        q = g / cfg.stride                                                
         for (x1, y1, x2, y2) in r['boxes']:
             if max(x2 - x1, y2 - y1) >= lim:
                 continue
@@ -1675,7 +1657,7 @@ def _ap101(rec, prec):
 def match_detections(records, K, thr, conf=None):
     """Greedy score-ordered matching per class. Returns per-class (scores, tp) and #GT, plus per-det match info."""
     out = {c: dict(scores=[], tp=[], prob=[], n_gt=0) for c in range(K)}
-    det_iou = []                                                         # (img, det idx) -> IoU with its matched GT
+    det_iou = []                                                         
     for ri, r in enumerate(records):
         gtb, gtl = r['gt_boxes'], r['gt_labels']
         d = r['det']
@@ -1874,7 +1856,7 @@ def summarize(records, cfg):
 def evaluate(model, samples, cfg, cond, cost, max_images=0, n_vis=0, delta_override=None):
     model.eval()
     recs, vis = [], []
-    if max_images and max_images < len(samples):                       # fixed random subset, all classes represented
+    if max_images and max_images < len(samples):                       
         sel = np.sort(np.random.default_rng(12345).permutation(len(samples))[:max_images])
         use = [samples[int(k)] for k in sel]
     else:
@@ -1936,7 +1918,7 @@ def train_model(cfg, splits, dev, run_dir, log):
             nn.utils.clip_grad_norm_(model.parameters(), 10.0)
             scale0 = scaler.get_scale()
             scaler.step(opt); scaler.update()
-            if not use_amp or scaler.get_scale() >= scale0:              # advance the schedule only after a real step
+            if not use_amp or scaler.get_scale() >= scale0:              
                 sched.step()
             ema.update(model)
             for k, v in parts.items():
@@ -2013,7 +1995,7 @@ def fig_pr(summ, classes, path):
 
 def confusion(records, cfg):
     K = len(cfg.classes)
-    cm = np.zeros((K + 1, K + 1), np.int64)                              # rows: true (+background), cols: predicted (+missed)
+    cm = np.zeros((K + 1, K + 1), np.int64)                              
     for r in records:
         d = r['det']; sel = d['scores'] >= cfg.conf_thr
         b, s, l = d['boxes'][sel], d['scores'][sel], d['labels'][sel]
@@ -2120,7 +2102,7 @@ def run_one(cfg, splits, dev, weights=None, train=True, sweep=False, n_vis=4):
     tiled = global_scale(*load_world(splits['train'][0], cfg)[0].shape[:2], cfg) < 1.0
     if cfg.tiling == 'adaptive' and cfg.triage == 'saliency' and tiled:
         probe = Detector(cfg).to(dev)
-        cfg.theta_s, st = calibrate_theta(probe, splits['train'], cfg)   # Innovation 1 is training-free
+        cfg.theta_s, st = calibrate_theta(probe, splits['train'], cfg)   
         log("theta_s calibrated to %.4f for %.0f%% triage recall (%s)" % (cfg.theta_s, 100 * cfg.theta_recall, st))
         del probe
     elif not tiled:
