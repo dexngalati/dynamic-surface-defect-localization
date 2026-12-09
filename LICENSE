@@ -1,0 +1,40 @@
+Non-Commercial Research License
+Dynamic Surface Defect Localization Pipeline
+
+Copyright (c) 2026 Dalitso Ngalati
+
+This license covers the original code and accompanying documentation
+provided by Dalitso Ngalati in this repository (the "Software").
+
+Permission
+
+Dalitso Ngalati grants you a worldwide, non-exclusive, royalty-free
+license to copy, run, study, modify and share the Software solely for
+non-commercial research. This includes reproducing experiments, comparing
+methods and publishing your research findings.
+
+When sharing the Software or a modified version, include this copyright
+notice and the full text of this license. Identify any changes you made.
+The same non-commercial research terms apply to the Software in all
+copies and modified versions.
+
+Commercial use
+
+You must obtain prior written permission from Dalitso Ngalati for any
+use outside non-commercial research. Commercial use includes developing
+or testing a commercial product, providing a paid service and deploying
+the Software in a commercial production or inspection system.
+
+Third-party materials
+
+Third-party libraries, datasets and pretrained model weights are governed
+by their own terms. This license grants no rights to those materials.
+All rights not expressly granted are reserved.
+
+Warranty and liability
+
+The Software is provided "as is", without any express or implied warranty,
+including warranties of merchantability, fitness for a particular purpose
+and non-infringement. To the extent permitted by law, Dalitso Ngalati
+disclaims liability for any claims or damages arising from use of the
+Software or inability to use it.
