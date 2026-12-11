@@ -5,7 +5,7 @@ Research code for two surface-defect localization studies. The pipeline combines
 ## Studies
 
 | Paper | Components | Main evaluation | Training Weights|
-| --- | --- | --- |
+| --- | --- | --- | --- |
 | Paper 1-Calibrated physics-based saliency and defect-size-aware tiling for high-resolution defect localization on moving lines | Dynamic Illumination- and Blur-Invariant Saliency Engine (DIBI-SE) and theorem-based tiling, evaluated with defect-size-aware overlap | GC10-DET and board-disjoint, full-resolution PKU-Market-PCB |In preperation|
 | Paper 2-Uncertainty-propagating recurrent feature fusion for surface defect detection in degraded image sequences | Temporal recurrent feature fusion and Uncertainty-Guided Aleatoric Loss (UG-AL) | NEU-DET ablations, with dynamic and occlusion evaluations across NEU-DET, GC10-DET, and PKU-PCB | https://doi.org/10.5281/zenodo.25079493|
 
