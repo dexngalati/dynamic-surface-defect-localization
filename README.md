@@ -6,8 +6,8 @@ Research code for two surface-defect localization studies. The pipeline combines
 
 | Paper | Components | Main evaluation |
 | --- | --- | --- |
-| Paper 1 | Dynamic Illumination- and Blur-Invariant Saliency Engine (DIBI-SE) and theorem-based tiling, evaluated with defect-size-aware overlap | GC10-DET and board-disjoint, full-resolution PKU-Market-PCB |
-| Paper 2 | Temporal recurrent feature fusion and Uncertainty-Guided Aleatoric Loss (UG-AL) | NEU-DET ablations, with dynamic and occlusion evaluations across NEU-DET, GC10-DET, and PKU-PCB |
+| Paper 1-Calibrated physics-based saliency and defect-size-aware tiling for high-resolution defect localization on moving lines | Dynamic Illumination- and Blur-Invariant Saliency Engine (DIBI-SE) and theorem-based tiling, evaluated with defect-size-aware overlap | GC10-DET and board-disjoint, full-resolution PKU-Market-PCB |
+| Paper 2-Uncertainty-propagating recurrent feature fusion for surface defect detection in degraded image sequences | Temporal recurrent feature fusion and Uncertainty-Guided Aleatoric Loss (UG-AL) | NEU-DET ablations, with dynamic and occlusion evaluations across NEU-DET, GC10-DET, and PKU-PCB |
 
 Paper 1's final measurements support high-resolution localization and the defect-size coverage guarantee. The measured gain is associated with the defect-size term; dropping the motion term did not measurably change results within the tested speed range. They do not support a real-time claim: the recorded full-resolution PKU run was about 0.31 frames per second on an RTX 4070 Laptop GPU. See the manuscript for the complete results and limitations.
 
