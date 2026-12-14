@@ -1,15 +1,15 @@
 # Dynamic Surface Defect Localization Pipeline
 
-Research code for two surface-defect localization studies. The pipeline combines a physics-based saliency engine, high-resolution tiling, temporal feature fusion, and uncertainty-guided training.
+Research code for two studies on surface defect localization under simulated imaging conditions. The studies share a detector and use different evaluation protocols.
 
 ## Studies
 
-| Paper | Components | Main evaluation | Training Weights|
+| Paper | Components | Main evaluation | Model checkpoints |
 | --- | --- | --- | --- |
-| Paper 1-Calibrated physics-based saliency and defect-size-aware tiling for high-resolution defect localization on moving lines | Dynamic Illumination- and Blur-Invariant Saliency Engine (DIBI-SE) and theorem-based tiling, evaluated with defect-size-aware overlap | GC10-DET and board-disjoint, full-resolution PKU-Market-PCB |In preperation|
-| Paper 2-Uncertainty-propagating recurrent feature fusion for surface defect detection in degraded image sequences | Temporal recurrent feature fusion and Uncertainty-Guided Aleatoric Loss (UG-AL) | NEU-DET ablations, with dynamic and occlusion evaluations across NEU-DET, GC10-DET, and PKU-PCB | https://doi.org/10.5281/zenodo.25079493|
+| **Paper 1** — Calibrated physics-based saliency and defect-size-aware tiling for high-resolution defect localization under simulated line motion | Physics-based saliency (DIBI-SE), tile selection, overlap and blur-extended box containment | Training-free saliency on NEU-DET, GC10-DET and full-resolution PCB. Detector and containment tests on GC10-DET and board-disjoint PKU-PCB-full. | Zenodo release pending |
+| **Paper 2** — Uncertainty-propagating recurrent feature fusion for surface defect detection in degraded image sequences | Temporal recurrent feature fusion and Uncertainty-Guided Aleatoric Loss (UG-AL) | NEU-DET ablations, with dynamic and occlusion evaluations across NEU-DET, GC10-DET and the augmented PKU-PCB crops | [Zenodo](https://doi.org/10.5281/zenodo.25079493) |
 
-Paper 1's final measurements support high-resolution localization and the defect-size coverage guarantee. The measured gain is associated with the defect-size term; dropping the motion term did not measurably change results within the tested speed range. They do not support a real-time claim: the recorded full-resolution PKU run was about 0.31 frames per second on an RTX 4070 Laptop GPU. See the manuscript for the complete results and limitations.
+On full-resolution PCB images under random simulated displacement, size-plus-motion overlap reached 79.7% AP50, size-only overlap reached 81.1%, and fixed 64 px overlap reached 73.3%. The full policy ran at 0.31 frames/s on an RTX 4070 Laptop GPU. On GC10-DET, a global pass gave the highest dynamic AP50. The [paired containment experiment](#paper-1-blur-extended-box-containment) examines which annotated defects fit within a selected tile.
 
 ## Repository contents
 
@@ -21,11 +21,12 @@ Paper 1's final measurements support high-resolution localization and the defect
 | `full_phd_pipeline_pku.py` | PKU-Market-PCB reader for the original or VOC-cropped layouts |
 | `full_phd_pipeline_pku_full.py` | Full-resolution PKU reader with board-disjoint splits, used for Paper 1 |
 | `run_ablations.py` | Paper 1 and Paper 2 ablation-study runner and summary generator |
+| `blur_containment.py` | Paper 1 paired containment tests under random and fixed simulated displacement |
 | `i1_study.py` | Training-free measurements of the saliency engine against standard methods |
 | `verify_propositions.py` | Numerical checks of the mathematical propositions |
 | `requirements.txt` | Python packages used by the scripts |
 
-The source archive does not include datasets, trained model checkpoints, run outputs, result spreadsheets, or thesis proposal documents. Dataset access and use remain subject to each dataset's terms. Checkpoints are created under `runs/` during training; evaluation-only commands require the matching checkpoint files.
+Obtain datasets separately under their respective terms. The two studies distribute checkpoints separately from the code. See [Outputs and checkpoints](#outputs-and-checkpoints) for the mapping between them.
 
 ## Environment setup
 
@@ -39,7 +40,7 @@ python -m pip install -r requirements.txt
 
 ## Dataset layouts
 
-The datasets are not included. Pass their local directory with `--root`; the scripts search recursively within it for the expected images and annotations.
+The dataset drivers accept `--root` and search for the expected images and annotations. For the containment commands, place the datasets directly in the pipeline root.
 
 ### NEU-DET
 
@@ -74,7 +75,7 @@ PKU-PCB-full/
     └── val_board.txt
 ```
 
-The corrected split is board-disjoint: boards 01 and 04–08 are used for training, board 09 for validation, and boards 10–12 for test. `full_phd_pipeline_pku_full.py` expects these board-list files.
+The [corrected release](https://huggingface.co/datasets/KeenForgeAI/PKU-Market-PCB-corrected) uses a board-disjoint split. Boards 01 and 04–08 are used for training, board 09 for validation, and boards 10–12 for test. `full_phd_pipeline_pku_full.py` expects these board-list files.
 
 ### PKU-Market-PCB crops
 
@@ -92,6 +93,8 @@ The crop data are not interchangeable with the full-resolution board data. Use `
 The compatibility reader also accepts the original full-resolution `PCB_DATASET` layout (`images/<class>/*.jpg` and `Annotations/<class>/*.xml`). For the final Paper 1 experiments, use the corrected `PKU-PCB-full` release and its board-disjoint split instead.
 
 ## Running the code
+
+Use a separate checkout for new training. The ablation runner skips completed runs when it finds their `results.json` files. For containment with the archived weights, go directly to the [paired experiment](#paper-1-blur-extended-box-containment).
 
 Run the proposition checks and the synthetic saliency study from this directory:
 
@@ -136,7 +139,7 @@ The `paper2fix` study is a separate UG-AL loss follow-up. It expects the baselin
 python run_ablations.py paper2fix --seeds 0 1 2 --root ../datasets/NEU-DET
 ```
 
-`run_ablations.py` passes additional options such as `--root` through to the dataset script. Use `python run_ablations.py --help` to see the available study names. Full runs can take hours; do not use `--test-images` subsets for reported paper metrics.
+`run_ablations.py` passes additional options such as `--root` through to the dataset script. Use `python run_ablations.py --help` to see the available study names. Full runs can take hours. Use the complete test sets for the reported metrics.
 
 The real-image saliency study can be run per dataset, for example:
 
@@ -150,16 +153,50 @@ The final detector configuration uses the default 24 px illumination low-pass. C
 
 On Windows, if DataLoader workers fail, add `--workers 0`. If GPU memory is limited, reduce `--batch` or `--tile-batch`. Avoid changing these settings when reproducing the reported configuration unless you document the change.
 
+## Paper 1 blur-extended box containment
+
+Use this experiment to reproduce the paired containment and tile-count comparisons in Tables 3 and 4. It reuses trained weights. The saliency study and detector AP50 evaluations can be run independently.
+
+1. In a fresh checkout, place the `runs/` folder from `Paper_1_main_model_checkpoints.zip` beside `phd_core.py`. Keep the original run names. The archive also contains a standalone copy of the files needed for the commands below.
+2. Put the datasets in `PKU-PCB-full/` and `GC10-DET/` under the same root. Follow the layouts above. This script reads the two folders under `--pipeline` and expects 152 PCB and 228 GC10 test images. NEU-DET and the cropped PCB data are unnecessary here.
+3. Run the commands below from that root. The explicit paths override the original script's sibling-folder defaults. Each invocation writes a new timestamped folder outside the pipeline.
+
+**Quick installation check** using one image and one seed
+
+```bash
+python blur_containment.py --pipeline . --output ../blur_containment_results --dataset pku --seeds 0 --limit 1
+```
+
+**Random displacement** for Table 3
+
+```bash
+python blur_containment.py --pipeline . --output ../blur_containment_results --dataset both --seeds 0 1 2 --conditions dynamic
+```
+
+**Step 4 — displacement sweep** for Table 4 at 0, 6, 12, 18, 24 and 32 px/frame
+
+```bash
+python blur_containment.py --pipeline . --output ../blur_containment_results --dataset both --seeds 0 1 2 --conditions sweep
+```
+
+The script reads six `best.pt` files, one for each dataset and seed, plus the `config.json` and `results.json` pairs for `P1v3_full`, `P1v3_size_overlap` and `P1v3_fixed_overlap`. These files supply the saved cost coefficients and thresholds. The `size_matched` control uses the full policy's cost coefficients and omits the motion allowance. No retraining is required.
+
+### Reading the sweep
+
+In `across_seeds.csv`, filter to `PKU-PCB-full`, `size_matched`, `blur_context` and `in_frame`. A hit requires a single selected tile to contain the entire box extended for blur and context. In `paired.csv`, both `full_only` and `control_only` were zero for all 18 PCB seed–displacement pairs under these filters. The size-only control used 8.8–16.2% fewer tiles per frame across the six displacements. Compute each reduction as `100 * (1 - control_tiles_mean / full_tiles_mean)`. The experiment stops at tile selection and measures neither detector AP50 nor processing speed.
+
+Check `replay_check.csv` against the archived detector evaluations. Four of 36 checks differed for random displacement, all for fixed overlap on PCB. In the sweep, 36 of 108 mean tile counts differed, by at most 0.138 tiles/frame on PCB and 0.018 on GC10. The cause remains unresolved. The containment comparison uses policies evaluated within the same replay.
+
 ## Outputs and checkpoints
 
-Runs are written under `runs/`, with per-run configuration, logs, `results.json`, training history, figures, and `best.pt` checkpoints. The ablation runner writes summary CSV files there as well. These generated files are ignored by Git and are not part of this source archive.
+The archive for each study uses the same `runs/<dataset>_full_seedN/best.pt` layout as the training code. The three GC10-DET checkpoints are shared. Paper 1 uses `PKU-PCB-full_full_seedN` for the corrected full-resolution boards. Paper 2 uses `PKU-PCB_full_seedN` for augmented crops and includes the NEU-DET detector checkpoints. Keep the two PCB versions separate.
 
-For a clean reproduction from this repository, obtain the required datasets and train the models using the commands above. If you want readers to run evaluation without training, distribute the matching checkpoints separately (for example, as a versioned research-data release); the checkpoints are not bundled here.
+In the Paper 1 archive, `checkpoints.csv` lists validation-selected epochs and SHA-256 hashes. Read `evaluation_index.csv` for the detector table. The `*_full_seedN` training folders contain earlier evaluation settings. The final tiling comparisons use the `P1v3_*` results and the `P1v2_global_only` baseline. PCB saliency selection was evaluated on seed 0 only.
 
 ## Reproducibility notes
 
 - Use the same dataset release, annotations, board split, seed, and command-line settings stated in the paper.
-- The scripts print per-class split counts before training; confirm them before accepting a run.
+- Confirm the per-class split counts before accepting a run.
 - `verify_propositions.py` checks numerical properties of the equations. It does not replace evaluation on the real datasets.
 - The optional 96 px illumination-filter sensitivity run is not required for the final 24 px configuration.
 - This repository contains the proposed pipeline and its ablations, not third-party baseline implementations or the datasets themselves.
